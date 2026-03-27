@@ -115,10 +115,9 @@ class LloydMaxCodebook:
         self.distortion = compute_expected_distortion(d, bits, self.centroids, self.boundaries, use_exact)
 
     def quantize(self, x: torch.Tensor) -> torch.Tensor:
-        """Quantize values to nearest centroid indices."""
+        """Quantize values to nearest centroid indices using precomputed boundaries."""
         # x: (...,) -> indices: (...,) as uint8/int16
-        diffs = (x.unsqueeze(-1) - self.centroids.to(x.device))  # (..., n_levels)
-        return diffs.abs().argmin(dim=-1)
+        return torch.bucketize(x, self.boundaries.to(x.device))
 
     def dequantize(self, indices: torch.Tensor) -> torch.Tensor:
         """Map indices back to centroid values."""

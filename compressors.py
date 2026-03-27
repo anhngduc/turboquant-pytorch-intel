@@ -20,6 +20,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import math
+from typing import Tuple
 
 
 class TurboQuantCompressorV2:
@@ -44,7 +45,9 @@ class TurboQuantCompressorV2:
         self.Pi = (Q * diag_sign.unsqueeze(0)).to(device)
 
         # Lloyd-Max codebook
-        self.centroids = self._solve_codebook(head_dim, self.mse_bits).to(device)
+        self.centroids, self.boundaries = self._solve_codebook(head_dim, self.mse_bits)
+        self.centroids = self.centroids.to(device)
+        self.boundaries = self.boundaries.to(device)
 
         # QJL matrix
         gen2 = torch.Generator(device="cpu")
@@ -54,7 +57,7 @@ class TurboQuantCompressorV2:
         # Precompute Pi^T for fast dequant
         self.PiT = self.Pi.T.contiguous()
 
-    def _solve_codebook(self, d: int, bits: int) -> torch.Tensor:
+    def _solve_codebook(self, d: int, bits: int) -> Tuple[torch.Tensor, torch.Tensor]:
         from scipy import integrate
         n_levels = 2 ** bits
         sigma = 1.0 / math.sqrt(d)
@@ -78,7 +81,11 @@ class TurboQuantCompressorV2:
                 break
             centroids = new_centroids
 
-        return torch.tensor(centroids, dtype=torch.float32)
+        boundaries = [(centroids[i] + centroids[i + 1]) / 2.0 for i in range(n_levels - 1)]
+        return (
+            torch.tensor(centroids, dtype=torch.float32),
+            torch.tensor(boundaries, dtype=torch.float32),
+        )
 
     @torch.no_grad()
     def compress(self, states: torch.Tensor) -> dict:
@@ -94,11 +101,8 @@ class TurboQuantCompressorV2:
         flat_norm = flat / (vec_norms + 1e-8)
 
         # Rotate and quantize
-        rotated = flat_norm @ self.PiT.T  # use Pi, so PiT.T = Pi
-        # Actually: rotated = flat_norm @ self.Pi.T
         rotated = flat_norm @ self.Pi.T
-        diffs = rotated.unsqueeze(-1) - self.centroids
-        indices = diffs.abs().argmin(dim=-1).to(torch.uint8)
+        indices = torch.bucketize(rotated, self.boundaries.to(rotated.device)).to(torch.uint8)
 
         # MSE reconstruction in original space (for inner product term 1)
         reconstructed_rotated = self.centroids[indices.long()]
@@ -173,7 +177,9 @@ class TurboQuantCompressorMSE:
         diag_sign = torch.sign(torch.diag(R))
         diag_sign[diag_sign == 0] = 1.0
         self.Pi = (Q * diag_sign.unsqueeze(0)).to(device)
-        self.centroids = self._solve_codebook(head_dim, bits).to(device)
+        self.centroids, self.boundaries = self._solve_codebook(head_dim, bits)
+        self.centroids = self.centroids.to(device)
+        self.boundaries = self.boundaries.to(device)
 
     def _solve_codebook(self, d, bits):
         from scipy import integrate
@@ -195,7 +201,11 @@ class TurboQuantCompressorMSE:
             if max(abs(new_c[i] - centroids[i]) for i in range(n_levels)) < 1e-10:
                 break
             centroids = new_c
-        return torch.tensor(centroids, dtype=torch.float32)
+        boundaries = [(centroids[i] + centroids[i + 1]) / 2.0 for i in range(n_levels - 1)]
+        return (
+            torch.tensor(centroids, dtype=torch.float32),
+            torch.tensor(boundaries, dtype=torch.float32),
+        )
 
     @torch.no_grad()
     def compress(self, states: torch.Tensor) -> dict:
@@ -204,8 +214,7 @@ class TurboQuantCompressorMSE:
         vec_norms = torch.norm(flat, dim=-1, keepdim=True)
         flat_norm = flat / (vec_norms + 1e-8)
         rotated = flat_norm @ self.Pi.T
-        diffs = rotated.unsqueeze(-1) - self.centroids
-        indices = diffs.abs().argmin(dim=-1).to(torch.uint8)
+        indices = torch.bucketize(rotated, self.boundaries.to(rotated.device)).to(torch.uint8)
         return {
             "indices": indices,
             "vec_norms": vec_norms.squeeze(-1).to(torch.float16),

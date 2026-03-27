@@ -78,12 +78,10 @@ class TurboQuantMSE(nn.Module):
         return y @ self.Pi
 
     def quantize(self, x: torch.Tensor) -> torch.Tensor:
-        """Quantize vectors to codebook indices. Returns integer indices."""
+        """Quantize vectors to codebook indices using precomputed boundaries."""
         y = self.rotate(x)
-        # Find nearest centroid for each coordinate
-        diffs = y.unsqueeze(-1) - self.centroids  # (..., d, n_levels)
-        indices = diffs.abs().argmin(dim=-1)  # (..., d)
-        return indices
+        # Find nearest centroid for each coordinate using binary search on boundaries
+        return torch.bucketize(y, self.boundaries.to(y.device))
 
     def dequantize(self, indices: torch.Tensor) -> torch.Tensor:
         """Dequantize indices back to vectors."""
