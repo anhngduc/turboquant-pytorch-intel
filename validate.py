@@ -49,11 +49,11 @@ def main():
         device_map="auto", dtype=torch.float16,
     )
     model.eval()
-    print(f"Loaded. GPU: {torch.cuda.memory_allocated() // 1024 // 1024} MB\n")
+    print(f"Loaded. GPU: {torch.xpu.memory_allocated() // 1024 // 1024} MB\n")
 
     for target_tokens in [2048, 4096, 8192]:
         prompt = build_prompt(tokenizer, target_tokens)
-        inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=target_tokens + 256).to("cuda")
+        inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=target_tokens + 256).to("xpu")
         seq_len = inputs["input_ids"].shape[1]
 
         # Find needle token positions - search for a distinctive substring
@@ -111,8 +111,8 @@ def main():
                 B, H, S, D = keys.shape
 
                 # Compress keys
-                key_comp = TurboQuantCompressorV2(D, bits, seed=layer_idx * 1000, device="cuda")
-                val_comp = TurboQuantCompressorMSE(D, bits, seed=layer_idx * 1000 + 500, device="cuda")
+                key_comp = TurboQuantCompressorV2(D, bits, seed=layer_idx * 1000, device="xpu")
+                val_comp = TurboQuantCompressorMSE(D, bits, seed=layer_idx * 1000 + 500, device="xpu")
 
                 compressed_k = key_comp.compress(keys)
                 compressed_v = val_comp.compress(values)

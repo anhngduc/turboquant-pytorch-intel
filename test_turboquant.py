@@ -225,23 +225,23 @@ def test_needle_in_haystack():
 
 
 def test_gpu_if_available():
-    """Run a quick benchmark on GPU if CUDA is available."""
+    """Run a quick benchmark on GPU if XPU is available."""
     print("=" * 60)
-    print("TEST 7: GPU Benchmark (if CUDA available)")
+    print("TEST 7: GPU Benchmark (if XPU available)")
     print("=" * 60)
 
-    if not torch.cuda.is_available():
-        print("  CUDA not available, skipping GPU test")
+    if not torch.xpu.is_available():
+        print("  XPU not available, skipping GPU test")
         print()
         return
 
-    device = "cuda"
+    device = "xpu"
     d = 128
     bits = 3
     seq_len = 8192
     n_queries = 64
 
-    print(f"  GPU: {torch.cuda.get_device_name()}")
+    print(f"  GPU: {torch.xpu.get_device_name()}")
     print(f"  Config: d={d}, bits={bits}, seq_len={seq_len}, n_queries={n_queries}")
 
     quantizer = TurboQuantProd(d, bits, seed=42, device=device)
@@ -253,31 +253,31 @@ def test_gpu_if_available():
     queries = queries / torch.norm(queries, dim=-1, keepdim=True)
 
     # Benchmark quantization
-    torch.cuda.synchronize()
+    torch.xpu.synchronize()
     t0 = time.perf_counter()
     for _ in range(10):
         compressed = quantizer.quantize(keys)
-    torch.cuda.synchronize()
+    torch.xpu.synchronize()
     quant_time = (time.perf_counter() - t0) / 10
     print(f"  Quantize {seq_len} keys: {quant_time * 1000:.2f} ms")
 
     # Benchmark inner product
     compressed = quantizer.quantize(keys)
-    torch.cuda.synchronize()
+    torch.xpu.synchronize()
     t0 = time.perf_counter()
     for _ in range(100):
         for i in range(n_queries):
             ip = quantizer.inner_product(queries[i:i+1].expand(seq_len, -1), compressed)
-    torch.cuda.synchronize()
+    torch.xpu.synchronize()
     ip_time = (time.perf_counter() - t0) / 100
     print(f"  Inner product ({n_queries} queries x {seq_len} keys): {ip_time * 1000:.2f} ms")
 
     # Compare with full-precision
-    torch.cuda.synchronize()
+    torch.xpu.synchronize()
     t0 = time.perf_counter()
     for _ in range(100):
         fp_scores = queries @ keys.T
-    torch.cuda.synchronize()
+    torch.xpu.synchronize()
     fp_time = (time.perf_counter() - t0) / 100
     print(f"  Full-precision matmul: {fp_time * 1000:.2f} ms")
 
