@@ -7,12 +7,8 @@ against theoretical predictions from the paper.
 import torch
 import math
 import time
-import os
-import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from turboquant import TurboQuantMSE, TurboQuantProd, TurboQuantKVCache, LloydMaxCodebook
+from . import TurboQuantMSE, TurboQuantProd, TurboQuantKVCache, LloydMaxCodebook
 
 
 def test_lloyd_max_codebook():
