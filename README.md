@@ -152,7 +152,7 @@ Tests TurboQuant on actual KV cache data from a real language model.
 python -m turboquant.validate
 ```
 
-First run downloads the model (~2GB). Requires a CUDA GPU with at least 6GB VRAM.
+First run downloads the model (~2GB). Requires an Intel XPU GPU with at least 6GB VRAM.
 
 ## Project Structure
 
@@ -178,7 +178,7 @@ turboquant/
 ## Requirements
 
 - Python 3.10+
-- PyTorch 2.0+ with CUDA (for GPU tests)
+- PyTorch 2.0+ with Intel XPU (for GPU tests)
 - scipy (for codebook computation)
 - transformers, accelerate, bitsandbytes (for real model validation only)
 
@@ -186,9 +186,9 @@ turboquant/
 pip install -r requirements.txt
 ```
 
-For CUDA PyTorch:
+For Intel XPU PyTorch:
 ```bash
-pip install torch --index-url https://download.pytorch.org/whl/cu128
+pip install torch torchvision torchaudio --index-url https://pytorch-extension.intel.com/release-whl/stable/xpu/us/
 ```
 
 ## References
@@ -196,7 +196,7 @@ pip install torch --index-url https://download.pytorch.org/whl/cu128
 - [TurboQuant: Online Vector Quantization with Near-optimal Distortion Rate](https://arxiv.org/abs/2504.19874) (ICLR 2026)
 - [QJL: 1-Bit Quantized JL Transform for KV Cache Quantization with Zero Overhead](https://arxiv.org/abs/2406.03482) — The 1-bit residual correction technique
 - [PolarQuant: Quantizing KV Caches with Polar Transformation](https://arxiv.org/abs/2502.02617) — Related approach using polar coordinates
-- [QJL Reference Implementation](https://github.com/amirzandieh/QJL) — Original CUDA implementation by the QJL authors
+- [QJL Reference Implementation](https://github.com/amirzandieh/QJL) — Original implementation by the QJL authors
 - [PolarQuant Reference Implementation](https://github.com/ericshwu/PolarQuant)
 
 ## License
